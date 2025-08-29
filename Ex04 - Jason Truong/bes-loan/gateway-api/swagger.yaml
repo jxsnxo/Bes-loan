@@ -1,0 +1,257 @@
+openapi: 3.0.0
+info:
+  title: API Gateway - Auth, Loans et Paiements
+  version: 1.0.0
+  description: Documentation Swagger du service Gateway pour l'authentification, les prêts et les paiements.
+
+paths:
+  /register:
+    post:
+      summary: Inscription d’un nouvel utilisateur
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+              properties:
+                name:
+                  type: string
+                  example: Jean Dupont
+                email:
+                  type: string
+                  format: email
+                  example: jean@example.com
+                password:
+                  type: string
+                  format: password
+                  example: monmotdepasse
+      responses:
+        "201":
+          description: Utilisateur inscrit avec succès
+        "400":
+          description: Email déjà utilisé
+        "422":
+          description: Erreurs de validation
+
+  /login:
+    post:
+      summary: Connexion d’un utilisateur
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: jean@example.com
+                password:
+                  type: string
+                  format: password
+                  example: monmotdepasse
+      responses:
+        "200":
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        "401":
+          description: Email ou mot de passe incorrect
+        "422":
+          description: Erreurs de validation
+
+  /loans:
+    get:
+      summary: Récupérer tous les prêts
+      tags:
+        - Loans
+      responses:
+        "200":
+          description: Liste des prêts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Loan"
+        "500":
+          description: Erreur serveur
+
+    post:
+      summary: Ajouter un nouveau prêt (authentification requise)
+      tags:
+        - Loans
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - revenu_mensuel
+                - montant
+              properties:
+                revenu_mensuel:
+                  type: number
+                  example: 2500
+                montant:
+                  type: number
+                  example: 10000
+                date_echeance:
+                  type: string
+                  format: date
+                  example: 2025-07-01
+                date_demande:
+                  type: string
+                  format: date
+                  example: 2025-06-01
+      responses:
+        "201":
+          description: Prêt ajouté avec succès
+        "422":
+          description: Erreurs de validation
+        "401":
+          description: Authentification requise
+        "500":
+          description: Erreur lors de la création du prêt
+
+  /loans/{id}:
+    get:
+      summary: Récupérer un prêt par ID
+      tags:
+        - Loans
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+          description: ID du prêt
+      responses:
+        "200":
+          description: Détails du prêt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Loan"
+        "400":
+          description: ID invalide
+        "404":
+          description: Prêt introuvable
+        "500":
+          description: Erreur serveur
+
+  /paiements:
+    get:
+      summary: Récupérer tous les paiements
+      tags:
+        - Paiements
+      responses:
+        "200":
+          description: Liste des paiements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Paiement"
+        "500":
+          description: Erreur lors de la récupération des paiements
+
+    post:
+      summary: Ajouter un paiement pour un prêt (authentification requise)
+      tags:
+        - Paiements
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - loan_id
+                - amount_paid
+              properties:
+                loan_id:
+                  type: integer
+                  example: 1
+                amount_paid:
+                  type: number
+                  example: 500.0
+      responses:
+        "201":
+          description: Paiement ajouté avec succès
+        "404":
+          description: Prêt introuvable
+        "422":
+          description: Erreurs de validation
+        "500":
+          description: Erreur lors de la création du paiement
+
+components:
+  schemas:
+    Loan:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        montant:
+          type: number
+        revenu_mensuel:
+          type: number
+        date_demande:
+          type: string
+          format: date
+        date_echeance:
+          type: string
+          format: date
+
+    Paiement:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        loan_id:
+          type: integer
+        amount_paid:
+          type: number
+        amount_to_pay:
+          type: number
+        amount_left:
+          type: number
+        remboursement_date:
+          type: string
+          format: date
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
